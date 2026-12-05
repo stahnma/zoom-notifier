@@ -81,7 +81,8 @@ api/
 - **Slack modals**: Admin commands (subscribe, filter, set-suffix, set-link, admins add) open interactive modals with proper form UIs; text-based fallback when modals unavailable
 - **Single Zoom app**: Server-to-Server OAuth app handles both webhooks and API access (no separate Webhook Only app needed)
 - **Webhook signatures**: `/webhook/zoom` (and the setup wizard's CRC endpoint) verify `x-zm-signature` (`v0=HMAC-SHA256(secret, "v0:{ts}:{raw body}")`) and a ±5 min `x-zm-request-timestamp` before acting on the payload, via `zoom.VerifySignature`. Events use their account's webhook secret, or the global `zoom.webhook_secret` only if the account has none; CRC requests (no account ID) are tried against every configured secret and answered with the one that verified. This includes `endpoint.url_validation`: an unsigned CRC handshake would be a signing oracle. The strict-handler `PostWebhookZoom` in `internal/api/server.go` is intentionally a no-op (it only sees a re-encoded body)
-- **Rate limiting**: `/webhook/zoom` is rate-limited per IP via tollbooth (10 req/s sustained, burst of 50 for meeting-end scenarios)
+- **Rate limiting**: `/webhook/zoom` is rate-limited per IP via tollbooth (10 req/s sustained, burst of 50 for meeting-end scenarios). tollbooth keys on `RemoteAddr`, so behind a proxy `middleware.ClientIP` (first in the chain) rewrites it from `server.client_ip_header`; without that, all traffic shares the proxy's bucket
+- **Per-output formatting**: The dispatcher resolves suffix/link once, then `linkedSuffix` renders the link per subscription type — Slack `<url|text>`, IRC plain `text url`
 - **Secrets at rest**: SQLCipher is unavailable with the pure-Go driver, so `bot_token`, `api_key`, Zoom `webhook_secret`/`client_secret`, and IRC `password` are encrypted per column in the store layer. Ciphertexts carry an `enc:v1:` prefix; unprefixed values are legacy plaintext and are encrypted in place by `EncryptLegacySecrets` at startup. The `secretColumns` list in `sqlite.go` must stay in sync with the store methods.
 
 ## Configuration
@@ -90,21 +91,22 @@ All configuration via TOML config file and/or environment variables:
 
 | Config Key | Env Var | Description | Default |
 |---|---|---|---|
-| `server.port` | - | HTTP listen port | 8888 |
-| `server.host` | - | HTTP listen host | localhost |
-| `server.url` | - | Public URL (for OAuth redirects, setup links) | (recommended) |
-| `database.path` | - | SQLite database path | ./zoom-notifier.db |
+| `server.port` | `ZOOMNOTIFIER_PORT` | HTTP listen port | 8888 |
+| `server.host` | `ZOOMNOTIFIER_HOST` | HTTP listen host | localhost |
+| `server.url` | `ZOOMNOTIFIER_URL` | Public URL (for OAuth redirects, setup links) | (recommended) |
+| `server.client_ip_header` | `ZOOMNOTIFIER_CLIENT_IP_HEADER` | Trusted proxy header with the real client IP (`CF-Connecting-IP`, `Fly-Client-IP`); feeds rate limiting and logs | (peer address) |
+| `database.path` | `ZOOMNOTIFIER_DB_PATH` | SQLite database path | ./zoom-notifier.db |
 | `database.encryption_key` | `ZOOMNOTIFIER_ENCRYPTION_KEY` | Hex 32-byte key; encrypts bot tokens, API keys, Zoom/IRC secrets at rest | (recommended) |
 | `zoom.webhook_secret` | `ZOOM_SECRET` | Zoom Secret Token; verifies webhooks for accounts without their own webhook secret | (required) |
-| `zoom.account_id` | - | Zoom Account ID (links webhooks to tenant) | (required) |
-| `zoom.client_id` | - | Zoom S2S OAuth Client ID (for meeting links) | (optional) |
-| `zoom.client_secret` | - | Zoom S2S OAuth Client Secret | (optional) |
+| `zoom.account_id` | `ZOOM_ACCOUNT_ID` | Zoom Account ID (links webhooks to tenant) | (required) |
+| `zoom.client_id` | `ZOOM_CLIENT_ID` | Zoom S2S OAuth Client ID (for meeting links) | (optional) |
+| `zoom.client_secret` | `ZOOM_CLIENT_SECRET` | Zoom S2S OAuth Client Secret | (optional) |
 | `slack.client_id` | `SLACK_CLIENT_ID` | Slack app client ID | (required) |
 | `slack.client_secret` | `SLACK_CLIENT_SECRET` | Slack app client secret | (required) |
 | `slack.signing_secret` | `SLACK_SIGNING_SECRET` | Slack request signing secret | (required) |
 | `admin.api_key` | `ZOOMNOTIFIER_ADMIN_KEY` | Admin API key for tenant management | (required) |
-| `log.level` | - | Log level (debug/info/warn/error) | info |
-| `log.format` | - | Log format (`text` or `json`) | text |
+| `log.level` | `ZOOMNOTIFIER_LOG_LEVEL` | Log level (debug/info/warn/error) | info |
+| `log.format` | `ZOOMNOTIFIER_LOG_FORMAT` | Log format (`text` or `json`) | text |
 
 ## Handled Zoom Events
 

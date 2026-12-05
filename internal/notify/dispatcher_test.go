@@ -574,3 +574,50 @@ func TestDispatch_SharedAccountSharesZoomClient(t *testing.T) {
 		t.Errorf("expected one OAuth token for the shared account, got %v", g)
 	}
 }
+
+// IRC has no link markup: the meeting link must be appended as a bare URL,
+// while Slack gets its <url|text> form.
+func TestDispatch_MeetingLinkFormattedPerOutput(t *testing.T) {
+	s, slackSender, ircSender, dispatcher := setupDispatcherTest(t)
+	ctx := context.Background()
+	useFakeZoom(t, dispatcher)
+	setAPICreds(t, s, "zoom-1", "c")
+
+	if err := s.UpdateTenantDefaults(ctx, "T1", "the meeting.", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpsertIRCConfig(ctx, &store.IRCConfig{
+		TenantID: "T1", Server: "irc.example:6697", Nick: "bot", UseTLS: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []*store.Subscription{
+		{TenantID: "T1", Type: store.SubscriptionTypeSlack, Target: "C1", Enabled: true},
+		{TenantID: "T1", Type: store.SubscriptionTypeIRC, Target: "#chan", Enabled: true},
+	} {
+		if err := s.CreateSubscription(ctx, sub); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	dispatcher.Dispatch(ctx, "T1", makeJoinPayload("Alice", "Standup", "m-1"))
+
+	const link = "https://zoom.example/j/c"
+	slackSender.mu.Lock()
+	defer slackSender.mu.Unlock()
+	if len(slackSender.calls) != 1 {
+		t.Fatalf("expected 1 slack call, got %d", len(slackSender.calls))
+	}
+	if want := "Alice has joined <" + link + "|the meeting.>"; slackSender.calls[0].msg != want {
+		t.Errorf("slack msg = %q, want %q", slackSender.calls[0].msg, want)
+	}
+
+	ircSender.mu.Lock()
+	defer ircSender.mu.Unlock()
+	if len(ircSender.calls) != 1 {
+		t.Fatalf("expected 1 IRC call, got %d", len(ircSender.calls))
+	}
+	if want := "Alice has joined the meeting. " + link; ircSender.calls[0].msg != want {
+		t.Errorf("irc msg = %q, want %q", ircSender.calls[0].msg, want)
+	}
+}
