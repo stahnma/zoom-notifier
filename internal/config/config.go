@@ -20,6 +20,30 @@ type ServerConfig struct {
 	Port int
 	Host string
 	URL  string
+	// ClientIPHeader names a request header carrying the real client IP, set
+	// by a trusted reverse proxy (e.g. "CF-Connecting-IP" behind Cloudflare,
+	// "Fly-Client-IP" on Fly.io). Empty uses the TCP peer address.
+	ClientIPHeader string
+}
+
+// envBindings maps config keys to the environment variables that set them.
+var envBindings = map[string]string{
+	"server.host":             "ZOOMNOTIFIER_HOST",
+	"server.port":             "ZOOMNOTIFIER_PORT",
+	"server.url":              "ZOOMNOTIFIER_URL",
+	"server.client_ip_header": "ZOOMNOTIFIER_CLIENT_IP_HEADER",
+	"database.path":           "ZOOMNOTIFIER_DB_PATH",
+	"database.encryption_key": "ZOOMNOTIFIER_ENCRYPTION_KEY",
+	"zoom.webhook_secret":     "ZOOM_SECRET",
+	"zoom.account_id":         "ZOOM_ACCOUNT_ID",
+	"zoom.client_id":          "ZOOM_CLIENT_ID",
+	"zoom.client_secret":      "ZOOM_CLIENT_SECRET",
+	"slack.client_id":         "SLACK_CLIENT_ID",
+	"slack.client_secret":     "SLACK_CLIENT_SECRET",
+	"slack.signing_secret":    "SLACK_SIGNING_SECRET",
+	"admin.api_key":           "ZOOMNOTIFIER_ADMIN_KEY",
+	"log.level":               "ZOOMNOTIFIER_LOG_LEVEL",
+	"log.format":              "ZOOMNOTIFIER_LOG_FORMAT",
 }
 
 type DatabaseConfig struct {
@@ -96,13 +120,11 @@ func Load(configPath string) (*Config, error) {
 	v.SetDefault("log.format", "text")
 
 	// Environment variable bindings
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	_ = v.BindEnv("zoom.webhook_secret", "ZOOM_SECRET")
-	_ = v.BindEnv("slack.client_id", "SLACK_CLIENT_ID")
-	_ = v.BindEnv("slack.client_secret", "SLACK_CLIENT_SECRET")
-	_ = v.BindEnv("slack.signing_secret", "SLACK_SIGNING_SECRET")
-	_ = v.BindEnv("admin.api_key", "ZOOMNOTIFIER_ADMIN_KEY")
-	_ = v.BindEnv("database.encryption_key", "ZOOMNOTIFIER_ENCRYPTION_KEY")
+	for key, env := range envBindings {
+		if err := v.BindEnv(key, env); err != nil {
+			return nil, fmt.Errorf("bind env %s to %s: %w", env, key, err)
+		}
+	}
 
 	// Load config file
 	if configPath != "" {
@@ -125,6 +147,7 @@ func Load(configPath string) (*Config, error) {
 	cfg.Server.Port = v.GetInt("server.port")
 	cfg.Server.Host = v.GetString("server.host")
 	cfg.Server.URL = v.GetString("server.url")
+	cfg.Server.ClientIPHeader = v.GetString("server.client_ip_header")
 	cfg.Database.Path = v.GetString("database.path")
 	cfg.Database.EncryptionKey = v.GetString("database.encryption_key")
 	cfg.Zoom.WebhookSecret = v.GetString("zoom.webhook_secret")

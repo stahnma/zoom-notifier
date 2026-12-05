@@ -167,6 +167,7 @@ func main() {
 
 	// Build main router
 	r := chi.NewRouter()
+	r.Use(appmiddleware.ClientIP(cfg.Server.ClientIPHeader))
 	r.Use(appmiddleware.Recovery)
 	r.Use(appmiddleware.RequestLogger)
 

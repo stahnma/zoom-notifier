@@ -131,16 +131,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, tenantID string, payload zoom
 	}
 
 	for _, sub := range subs {
-		displaySuffix := suffix
-		if meetingLink != "" {
-			linkText := suffix
-			if linkText == "" {
-				linkText = "the Zoom meeting"
-			}
-			// Slack format: <url|text> makes the suffix a clickable link
-			displaySuffix = "<" + meetingLink + "|" + linkText + ">"
-		}
-		subMsg := formatMessageWithSuffix(payload, displaySuffix)
+		subMsg := formatMessageWithSuffix(payload, linkedSuffix(sub.Type, suffix, meetingLink))
 
 		log.WithFields(log.Fields{
 			"type":    sub.Type,
@@ -256,6 +247,23 @@ func formatMessage(payload zoom.WebhookPayload) string {
 	default:
 		return ""
 	}
+}
+
+// linkedSuffix attaches the meeting link to the suffix in the form the output
+// renders: Slack turns <url|text> into a clickable link, while IRC has no link
+// markup, so the URL is appended as plain text for clients to auto-link.
+func linkedSuffix(subType, suffix, meetingLink string) string {
+	if meetingLink == "" {
+		return suffix
+	}
+	linkText := suffix
+	if linkText == "" {
+		linkText = "the Zoom meeting"
+	}
+	if subType == store.SubscriptionTypeSlack {
+		return "<" + meetingLink + "|" + linkText + ">"
+	}
+	return linkText + " " + meetingLink
 }
 
 func formatMessageWithSuffix(payload zoom.WebhookPayload, suffix string) string {

@@ -98,6 +98,49 @@ func TestLoadFromEnvVars(t *testing.T) {
 	}
 }
 
+// Everything a container deployment needs can be set without a config file.
+func TestLoadDeploymentSettingsFromEnvVars(t *testing.T) {
+	env := map[string]string{
+		"ZOOMNOTIFIER_HOST":             "0.0.0.0",
+		"ZOOMNOTIFIER_PORT":             "8080",
+		"ZOOMNOTIFIER_URL":              "https://zoom.example.com",
+		"ZOOMNOTIFIER_CLIENT_IP_HEADER": "CF-Connecting-IP",
+		"ZOOMNOTIFIER_DB_PATH":          "/data/zoom-notifier.db",
+		"ZOOMNOTIFIER_LOG_LEVEL":        "debug",
+		"ZOOMNOTIFIER_LOG_FORMAT":       "json",
+		"ZOOM_ACCOUNT_ID":               "acct-1",
+		"ZOOM_CLIENT_ID":                "zcid",
+		"ZOOM_CLIENT_SECRET":            "zcsec",
+	}
+	for k, v := range env {
+		t.Setenv(k, v)
+	}
+
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	checks := []struct{ name, got, want string }{
+		{"server.host", cfg.Server.Host, "0.0.0.0"},
+		{"server.url", cfg.Server.URL, "https://zoom.example.com"},
+		{"server.client_ip_header", cfg.Server.ClientIPHeader, "CF-Connecting-IP"},
+		{"database.path", cfg.Database.Path, "/data/zoom-notifier.db"},
+		{"log.level", cfg.Log.Level, "debug"},
+		{"log.format", cfg.Log.Format, "json"},
+		{"zoom.account_id", cfg.Zoom.AccountID, "acct-1"},
+		{"zoom.client_id", cfg.Zoom.ClientID, "zcid"},
+		{"zoom.client_secret", cfg.Zoom.ClientSecret, "zcsec"},
+	}
+	for _, c := range checks {
+		if c.got != c.want {
+			t.Errorf("%s = %q, want %q", c.name, c.got, c.want)
+		}
+	}
+	if cfg.Server.Port != 8080 {
+		t.Errorf("server.port = %d, want 8080", cfg.Server.Port)
+	}
+}
+
 func validConfig() *Config {
 	return &Config{
 		Zoom:  ZoomConfig{WebhookSecret: "secret", AccountID: "acct"},

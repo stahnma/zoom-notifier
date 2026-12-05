@@ -25,7 +25,7 @@ Join/leave notifications posted to a subscribed Slack channel:
 - **IRC Relay**: Per-tenant IRC notification support with TLS
 - **Meeting State**: Tracks active meetings and participants in SQLite
 - **Observability**: Prometheus metrics, structured JSON logging, request logging, liveness/readiness probes
-- **Rate Limiting**: Per-IP rate limiting on webhook endpoint (10 req/s sustained, burst of 50)
+- **Rate Limiting**: Per-IP rate limiting on webhook endpoint (10 req/s sustained, burst of 50); proxy-aware via `server.client_ip_header`
 
 ## Quick Start
 
@@ -65,6 +65,7 @@ Create a config file directly:
 port = 8888
 host = "0.0.0.0"
 url = "https://zoom.example.com"           # public URL for OAuth redirects
+# client_ip_header = "CF-Connecting-IP"     # real client IP from a trusted proxy (see below)
 
 [database]
 path = "./zoom-notifier.db"
@@ -93,6 +94,43 @@ api_key = "your-admin-key"                  # or ZOOMNOTIFIER_ADMIN_KEY
 level = "info"
 format = "text"  # "text" for dev, "json" for production log aggregation
 ```
+
+### Environment Variables
+
+Every setting can come from the environment instead of the file, so a container
+deployment needs no config file. Environment variables override the file.
+
+| Config Key | Env Var |
+|---|---|
+| `server.host` | `ZOOMNOTIFIER_HOST` |
+| `server.port` | `ZOOMNOTIFIER_PORT` |
+| `server.url` | `ZOOMNOTIFIER_URL` |
+| `server.client_ip_header` | `ZOOMNOTIFIER_CLIENT_IP_HEADER` |
+| `database.path` | `ZOOMNOTIFIER_DB_PATH` |
+| `database.encryption_key` | `ZOOMNOTIFIER_ENCRYPTION_KEY` |
+| `zoom.webhook_secret` | `ZOOM_SECRET` |
+| `zoom.account_id` | `ZOOM_ACCOUNT_ID` |
+| `zoom.client_id` | `ZOOM_CLIENT_ID` |
+| `zoom.client_secret` | `ZOOM_CLIENT_SECRET` |
+| `slack.client_id` | `SLACK_CLIENT_ID` |
+| `slack.client_secret` | `SLACK_CLIENT_SECRET` |
+| `slack.signing_secret` | `SLACK_SIGNING_SECRET` |
+| `admin.api_key` | `ZOOMNOTIFIER_ADMIN_KEY` |
+| `log.level` | `ZOOMNOTIFIER_LOG_LEVEL` |
+| `log.format` | `ZOOMNOTIFIER_LOG_FORMAT` |
+
+### Behind a Reverse Proxy
+
+Webhook rate limiting is per client IP. Behind a proxy (Cloudflare, Fly.io, nginx)
+every request arrives from the proxy's address, so all clients share one bucket.
+Set `server.client_ip_header` to the header your proxy uses for the real client IP:
+
+- Cloudflare: `CF-Connecting-IP`
+- Fly.io without Cloudflare: `Fly-Client-IP`
+
+Only name a header your proxy sets itself: anyone who can reach the app directly
+can send that header with any value. The header also sets the address shown in
+request logs. Missing or malformed values fall back to the TCP peer address.
 
 ### Secrets at Rest
 
@@ -224,6 +262,13 @@ Notifications use a two-tier configuration model:
 - **Filter overrides**: Individual filters can override the suffix and/or link setting
 
 Example: Tenant default suffix is "the Zoom meeting", but a filter for "Standup" has a suffix override of "the daily standup". Meetings matching "Standup" get the override; everything else gets the default.
+
+With meeting links on, Slack shows the suffix as a clickable link. IRC has no link
+markup, so IRC gets the suffix followed by the plain URL, e.g.
+`Alice has joined the zoom meeting. https://zoom.us/j/123`.
+
+A tenant can send to several outputs at once: a Slack tenant can also have an IRC
+config and IRC subscriptions, and each matching event goes to all of them.
 
 ## IRC Setup
 
