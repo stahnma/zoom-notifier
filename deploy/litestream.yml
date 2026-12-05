@@ -1,0 +1,14 @@
+# Continuous SQLite replication to a Tigris (S3-compatible) bucket.
+# BUCKET_NAME, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are set as Fly
+# secrets by `fly storage create`. Without BUCKET_NAME, entrypoint.sh runs the
+# app without Litestream.
+dbs:
+  - path: ${ZOOMNOTIFIER_DB_PATH}
+    replica:
+      url: s3://${BUCKET_NAME}/zoom-notifier.db?endpoint=fly.storage.tigris.dev&region=auto
+
+# Keep a week of snapshots so a bad migration or bad write can be rolled back
+# to a point in time, not just to the latest state.
+snapshot:
+  interval: 24h
+  retention: 168h

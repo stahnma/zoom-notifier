@@ -324,7 +324,16 @@ The REST API is defined in `api/openapi.yaml` (OpenAPI 3.0). Key endpoints:
 | `/readyz` | Readiness probe |
 | `/metrics` | Prometheus metrics |
 
-## Running via systemd
+## Deploying
+
+### Fly.io (production)
+
+The repo includes a `Dockerfile` (app plus [Litestream](https://litestream.io)
+replication to Tigris), `fly.toml`, and a GitHub Actions deploy workflow. See
+[docs/fly.md](docs/fly.md) for setup, migrating an existing database, the
+Cloudflare certificate, backups, and rollback.
+
+### systemd
 
 See `contrib/zoom-notifier.service` for a sample systemd unit file.
 
