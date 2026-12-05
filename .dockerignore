@@ -1,0 +1,22 @@
+# Secrets and local state must never reach the build context.
+config.toml
+config.dev.toml
+creds
+*.creds
+*.db
+*.db-*
+.env*
+
+# Build output and tooling
+/zoom-notifier
+bin/
+coverage.out
+.git/
+.github/
+.claude/
+.flox/
+.worktrees/
+docs/
+examples/
+contrib/
+assets/
