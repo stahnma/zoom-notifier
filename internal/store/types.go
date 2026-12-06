@@ -69,6 +69,7 @@ type IRCConfig struct {
 	Password    string // encrypted at rest
 	UseTLS      bool
 	InsecureTLS bool // skip TLS certificate verification (operator opt-in)
+	Persistent  bool // keep one long-lived connection instead of connecting per message
 }
 
 // ZoomAccount is a Zoom account (one Server-to-Server OAuth app) that delivers

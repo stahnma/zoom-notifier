@@ -940,6 +940,9 @@ components:
         insecure_tls:
           type: boolean
           description: Skip TLS certificate verification (opt-in for self-signed certs)
+        persistent:
+          type: boolean
+          description: Keep one long-lived connection (stays joined, reconnects on drop) instead of connecting per message
 
     IRCConfigRequest:
       type: object
@@ -958,6 +961,10 @@ components:
           type: boolean
           default: false
           description: Skip TLS certificate verification (opt-in for self-signed certs)
+        persistent:
+          type: boolean
+          default: false
+          description: Keep one long-lived connection (stays joined, reconnects on drop) instead of connecting per message. Default connects, posts, and quits for each message.
 
     ZoomCredentialsRequest:
       type: object

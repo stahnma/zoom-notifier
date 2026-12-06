@@ -92,3 +92,33 @@ func TestGetIRCConfig_MultipleServers(t *testing.T) {
 		t.Errorf("expected 2 configs, got %d", len(configs))
 	}
 }
+
+func TestIRCConfig_PersistentRoundTrip(t *testing.T) {
+	s := setupTestStore(t)
+	ctx := context.Background()
+	createTestTenant(t, s, "T1")
+
+	cfg := &store.IRCConfig{TenantID: "T1", Server: "irc.example.com:6697", Nick: "bot", Password: "p", UseTLS: true}
+	if err := s.UpsertIRCConfig(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	configs, err := s.GetIRCConfig(ctx, "T1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configs[0].Persistent {
+		t.Error("persistent must default to false")
+	}
+
+	cfg.Persistent = true
+	if err := s.UpsertIRCConfig(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	configs, err = s.GetIRCConfig(ctx, "T1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !configs[0].Persistent {
+		t.Error("expected persistent=true after update")
+	}
+}

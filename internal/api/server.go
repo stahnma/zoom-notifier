@@ -378,12 +378,14 @@ func (s *Server) GetIRCConfig(ctx context.Context, request GetIRCConfigRequestOb
 	for _, c := range configs {
 		tenantID := c.TenantID
 		insecureTLS := c.InsecureTLS
+		persistent := c.Persistent
 		result = append(result, IRCConfig{
 			TenantId:    &tenantID,
 			Server:      c.Server,
 			Nick:        c.Nick,
 			UseTls:      c.UseTLS,
 			InsecureTls: &insecureTLS,
+			Persistent:  &persistent,
 		})
 	}
 	return result, nil
@@ -398,6 +400,10 @@ func (s *Server) PutIRCConfig(ctx context.Context, request PutIRCConfigRequestOb
 	if request.Body.InsecureTls != nil {
 		insecureTLS = *request.Body.InsecureTls
 	}
+	persistent := false
+	if request.Body.Persistent != nil {
+		persistent = *request.Body.Persistent
+	}
 
 	c := &store.IRCConfig{
 		TenantID:    request.TenantId,
@@ -406,6 +412,7 @@ func (s *Server) PutIRCConfig(ctx context.Context, request PutIRCConfigRequestOb
 		Password:    request.Body.Password,
 		UseTLS:      useTLS,
 		InsecureTLS: insecureTLS,
+		Persistent:  persistent,
 	}
 	if err := s.store.UpsertIRCConfig(ctx, c); err != nil {
 		return nil, err
@@ -418,6 +425,7 @@ func (s *Server) PutIRCConfig(ctx context.Context, request PutIRCConfigRequestOb
 		Nick:        c.Nick,
 		UseTls:      c.UseTLS,
 		InsecureTls: &insecureTLS,
+		Persistent:  &persistent,
 	}, nil
 }
 
