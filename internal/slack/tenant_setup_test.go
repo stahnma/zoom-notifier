@@ -232,3 +232,36 @@ func TestTenantSetupRefusesSharedAccount(t *testing.T) {
 		t.Errorf("owner's credentials must be untouched, got %+v", a)
 	}
 }
+
+// A tenant already linked to an operator-managed account sees an
+// informational "already connected" page, not an error.
+func TestTenantSetupGETManagedAccountSaysConnected(t *testing.T) {
+	handler, s := setupTenantSetupTest(t)
+	ctx := context.Background()
+	if err := s.UpsertZoomAccount(ctx, &store.ZoomAccount{AccountID: "shared-acct", WebhookSecret: "whsec"}); err != nil {
+		t.Fatal(err)
+	}
+	tenant, err := s.GetTenant(ctx, "T-SETUP")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenant.ZoomAccountID = "shared-acct"
+	if err := s.UpdateTenant(ctx, tenant); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/tenant/setup?key=valid-api-key", nil)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	body := w.Body.String()
+	if !strings.Contains(body, "already connected") || !strings.Contains(body, "shared-acct") {
+		t.Errorf("expected already-connected notice naming the account, got: %s", body)
+	}
+	if strings.Contains(body, `class="error"`) {
+		t.Errorf("already-connected page must not render an error box, got: %s", body)
+	}
+	if strings.Contains(body, `method="POST"`) {
+		t.Error("managed account must not render an editable form")
+	}
+}

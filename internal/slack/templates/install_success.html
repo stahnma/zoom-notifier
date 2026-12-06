@@ -24,7 +24,11 @@
   <div class="next-steps">
     <h3>Next steps</h3>
     <ol>
-      <li>Run <code>/zoom-notifier setup</code> in Slack to configure your Zoom account</li>
+      {{if .ZoomAccountID}}
+      <li>Zoom is already connected for this workspace (account <code>{{.ZoomAccountID}}</code>)</li>
+      {{else}}
+      <li>Run <code>/zoom-notifier setup</code> in Slack to connect your Zoom account. Skip this if the operator is linking this workspace to a shared Zoom account.</li>
+      {{end}}
       <li>Subscribe channels with <code>/zoom-notifier subscribe #channel</code></li>
       <li>Optionally add filters with <code>/zoom-notifier filter "Topic"</code></li>
     </ol>
