@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM golang:1.26-bookworm AS build
+FROM golang:1.27-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -12,7 +12,7 @@ RUN CGO_ENABLED=0 go build \
       -ldflags "-X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}" \
       -o /out/zoom-notifier ./cmd/zoom-notifier/
 
-FROM litestream/litestream:0.5.18 AS litestream
+FROM litestream/litestream:0.5.19 AS litestream
 
 FROM debian:bookworm-slim
 RUN apt-get update \
