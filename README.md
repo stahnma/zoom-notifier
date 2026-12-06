@@ -281,6 +281,12 @@ curl -X PUT https://your-server/api/v1/tenants/$TENANT_ID/irc \
   -d '{"server": "irc.libera.chat:6697", "nick": "zoombot", "password": "secret", "use_tls": true}'
 ```
 
+- `password` is sent as the IRC server password (`PASS`). SASL and NickServ are not supported.
+- With `use_tls`, the certificate is verified against the host in `server`, so use a hostname
+  the certificate covers, not a bare IP. `insecure_tls: true` skips verification (self-signed certs).
+- Each notification opens a short-lived connection (connect, join, post, quit). A send that can't
+  join within 10 seconds fails and is logged as an IRC notification error.
+
 Then add an IRC subscription:
 
 ```bash

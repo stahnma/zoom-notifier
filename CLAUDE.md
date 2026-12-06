@@ -59,7 +59,7 @@ internal/
   zoom/                       # Webhook handler, CRC validation, Zoom REST API client
   setup/                      # Web-based first-run setup wizard (embedded templates, config writer)
   slack/                      # Slack sender, OAuth install flow, slash commands, modals, interactions, tenant setup
-  irc/                        # IRC relay (notification sink, connect-per-message)
+  irc/                        # IRC relay (notification sink, connect-per-message; TLS verifies against the server host; 10s join timeout returns an error)
   notify/                     # Notification dispatcher (fan-out to Slack/IRC, meeting link resolution)
   api/                        # Generated Chi server (oapi-codegen), auth middleware, server impl
 api/
