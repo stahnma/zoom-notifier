@@ -39,6 +39,8 @@ GitHub Actions runs on push/PR to main: `make build`, `go vet ./...`, `go test .
 
 A separate deploy workflow (`deploy.yml`) runs `flyctl deploy --remote-only` to the Fly app `zoom-notifier` on push to main, gated on repo variable `FLY_DEPLOY_ENABLED=true`, then polls `https://zoom.stahnma.us/healthz` until it reports the deployed commit. Runbook: `docs/fly.md`.
 
+Dependabot (`.github/dependabot.yml`) opens grouped weekly PRs (Mondays) for Go modules, GitHub Actions, and the Dockerfile's base images (golang, litestream, debian). Merging any of them deploys to production.
+
 ## Deployment (Fly.io)
 
 - `Dockerfile`: static Go build → `debian:bookworm-slim` with Litestream; `deploy/entrypoint.sh` restores the DB from Tigris only if missing, then runs the app under `litestream replicate -exec`. Without `BUCKET_NAME` it runs the app directly

@@ -22,3 +22,16 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "chore(ci)"
+
+  # Base images pinned in the Dockerfile: golang (build), litestream, and
+  # debian (runtime). Merging to main deploys to Fly, so these ship on merge.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      docker-images:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(docker)"
