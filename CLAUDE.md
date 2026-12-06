@@ -61,7 +61,7 @@ internal/
   zoom/                       # Webhook handler, CRC validation, Zoom REST API client
   setup/                      # Web-based first-run setup wizard (embedded templates, config writer)
   slack/                      # Slack sender, OAuth install flow, slash commands, modals, interactions, tenant setup
-  irc/                        # IRC relay (notification sink, connect-per-message; TLS verifies against the server host; 10s join timeout returns an error)
+  irc/                        # IRC sink: Pool (persistent connection per tenant+server when irc_configs.persistent) wrapping Relay (connect-per-message); TLS verifies against the server host; 10s join timeout returns an error
   notify/                     # Notification dispatcher (fan-out to Slack/IRC, meeting link resolution)
   api/                        # Generated Chi server (oapi-codegen), auth middleware, server impl
 api/
@@ -90,6 +90,7 @@ api/
 - **Single Zoom app**: Server-to-Server OAuth app handles both webhooks and API access (no separate Webhook Only app needed)
 - **Webhook signatures**: `/webhook/zoom` (and the setup wizard's CRC endpoint) verify `x-zm-signature` (`v0=HMAC-SHA256(secret, "v0:{ts}:{raw body}")`) and a ±5 min `x-zm-request-timestamp` before acting on the payload, via `zoom.VerifySignature`. Events use their account's webhook secret, or the global `zoom.webhook_secret` only if the account has none; CRC requests (no account ID) are tried against every configured secret and answered with the one that verified. This includes `endpoint.url_validation`: an unsigned CRC handshake would be a signing oracle. The strict-handler `PostWebhookZoom` in `internal/api/server.go` is intentionally a no-op (it only sees a re-encoded body)
 - **Rate limiting**: `/webhook/zoom` is rate-limited per IP via tollbooth (10 req/s sustained, burst of 50 for meeting-end scenarios). tollbooth keys on `RemoteAddr`, so behind a proxy `middleware.ClientIP` (first in the chain) rewrites it from `server.client_ip_header`; without that, all traffic shares the proxy's bucket
+- **Persistent IRC**: `irc.Pool` is the dispatcher's IRC sender. Configs with `persistent` share one go-ircevent connection per (tenant, server), rejoin wanted channels on every `001`, and serialize sends 500 ms apart. go-ircevent has no disconnect callback and `Connected()` races with its reconnect, so the Pool watches the library's `Error, disconnected` log line to mark the connection down until the next `001`. A config change (nick/password/TLS) replaces the connection; `Pool.Close()` runs on shutdown
 - **Per-output formatting**: The dispatcher resolves suffix/link once, then `linkedSuffix` renders the link per subscription type — Slack `<url|text>`, IRC plain `text url`
 - **Secrets at rest**: SQLCipher is unavailable with the pure-Go driver, so `bot_token`, `api_key`, Zoom `webhook_secret`/`client_secret`, and IRC `password` are encrypted per column in the store layer. Ciphertexts carry an `enc:v1:` prefix; unprefixed values are legacy plaintext and are encrypted in place by `EncryptLegacySecrets` at startup. The `secretColumns` list in `sqlite.go` must stay in sync with the store methods.
 

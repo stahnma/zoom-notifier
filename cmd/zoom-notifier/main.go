@@ -148,10 +148,12 @@ func main() {
 
 	// Create notification backends
 	slackSender := appslack.NewSender("")
-	ircRelay := &irc.Relay{}
+	// Pool keeps persistent IRC connections for configs that opt in and
+	// connects per message for the rest.
+	ircPool := irc.NewPool()
 
 	// Create notification dispatcher
-	dispatcher := notify.NewDispatcher(store, slackSender, ircRelay)
+	dispatcher := notify.NewDispatcher(store, slackSender, ircPool)
 
 	// Create Zoom webhook handler
 	zoomHandler := zoom.NewHandler(store, cfg.Zoom.WebhookSecret, func(tenantID, event string, payload zoom.WebhookPayload) {
@@ -273,6 +275,8 @@ func main() {
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			log.WithError(err).Error("server shutdown error")
 		}
+		// After in-flight requests (and their notifications) finish.
+		ircPool.Close()
 	}()
 
 	log.WithField("addr", addr).Info("starting HTTP server")

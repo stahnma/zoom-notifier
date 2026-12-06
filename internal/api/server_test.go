@@ -912,3 +912,57 @@ func boolPtr(b bool) *bool {
 func intToStr(i int64) string {
 	return fmt.Sprintf("%d", i)
 }
+
+func TestIRCConfigPersistentFlag(t *testing.T) {
+	router, _ := setupTestRouter(t)
+
+	b, err := json.Marshal(CreateTenantRequest{Id: strPtr("irc-persist")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/tenants", bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+testAdminKey)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	var createResp CreateTenantResponse
+	if err := json.NewDecoder(w.Body).Decode(&createResp); err != nil {
+		t.Fatal(err)
+	}
+	auth := "Bearer " + createResp.ApiKey
+
+	b, err = json.Marshal(IRCConfigRequest{
+		Server: "irc.example.com:6697", Nick: "zoombot", Password: "secret",
+		UseTls: boolPtr(true), Persistent: boolPtr(true),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/tenants/irc-persist/irc", bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", auth)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("put IRC: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var put IRCConfig
+	if err := json.NewDecoder(w.Body).Decode(&put); err != nil {
+		t.Fatal(err)
+	}
+	if put.Persistent == nil || !*put.Persistent {
+		t.Errorf("PUT response: expected persistent=true, got %v", put.Persistent)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/tenants/irc-persist/irc", nil)
+	req.Header.Set("Authorization", auth)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	var got []IRCConfig
+	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Persistent == nil || !*got[0].Persistent {
+		t.Errorf("GET: expected one config with persistent=true, got %+v", got)
+	}
+}

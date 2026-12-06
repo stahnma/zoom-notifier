@@ -290,8 +290,12 @@ curl -X PUT https://your-server/api/v1/tenants/$TENANT_ID/irc \
 - `password` is sent as the IRC server password (`PASS`). SASL and NickServ are not supported.
 - With `use_tls`, the certificate is verified against the host in `server`, so use a hostname
   the certificate covers, not a bare IP. `insecure_tls: true` skips verification (self-signed certs).
-- Each notification opens a short-lived connection (connect, join, post, quit). A send that can't
-  join within 10 seconds fails and is logged as an IRC notification error.
+- By default each notification opens a short-lived connection (connect, join, post, quit). A send
+  that can't join within 10 seconds fails and is logged as an IRC notification error.
+- `"persistent": true` keeps one long-lived connection per tenant and server instead. The bot stays
+  joined to every channel it has posted to, reconnects and rejoins automatically if dropped, and
+  spaces messages 500 ms apart. Use it for busy channels where a join/quit per message is noisy.
+  Changing the config replaces the connection. The connection closes on shutdown.
 
 Then add an IRC subscription:
 
