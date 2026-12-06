@@ -15,7 +15,7 @@ require (
 	github.com/slack-go/slack v0.36.0
 	github.com/spf13/viper v1.21.0
 	github.com/thoj/go-ircevent v0.0.0-20210723090443-73e444401d64
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
