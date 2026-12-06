@@ -1,6 +1,7 @@
 package slack
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stahnma/zoom-notifier/internal/store"
 	"github.com/stahnma/zoom-notifier/internal/store/sqlite"
 )
 
@@ -274,5 +276,60 @@ func TestOAuthCallbackInvalidCode(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// installCallback runs a successful OAuth callback for team T12345 and
+// returns the rendered page.
+func installCallback(t *testing.T, s store.Store) string {
+	t.Helper()
+	slackMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resp := oauthV2Response{OK: true, AccessToken: "xoxb-test-bot-token", TokenType: "bot"}
+		resp.Team.ID = "T12345"
+		resp.Team.Name = "Test Workspace"
+		resp.AuthedUser.ID = "U12345"
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(resp); err != nil {
+			t.Log("encode:", err)
+		}
+	}))
+	defer slackMock.Close()
+	handler := NewOAuthHandler(OAuthConfig{
+		ClientID: "cid", ClientSecret: "csec", RedirectURI: "https://example.com/slack/callback",
+		Store: s, APIURL: slackMock.URL + "/api/",
+	})
+	state := extractOAuthState(t, handler)
+	req := httptest.NewRequest(http.MethodGet, "/slack/callback?code=c&state="+state, nil)
+	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: state})
+	w := httptest.NewRecorder()
+	handler.HandleCallback(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	return w.Body.String()
+}
+
+func TestOAuthInstallPageNewWorkspaceOffersSetup(t *testing.T) {
+	body := installCallback(t, setupOAuthTestStore(t))
+	if !strings.Contains(body, "/zoom-notifier setup") {
+		t.Errorf("new workspace should be pointed at setup, got: %s", body)
+	}
+	if !strings.Contains(body, "operator") {
+		t.Errorf("new workspace should be told to skip setup when the operator links Zoom, got: %s", body)
+	}
+}
+
+func TestOAuthInstallPageLinkedWorkspaceSaysConnected(t *testing.T) {
+	s := setupOAuthTestStore(t)
+	ctx := context.Background()
+	if err := s.CreateTenant(ctx, &store.Tenant{ID: "T12345", TeamName: "Test Workspace", APIKey: "k", ZoomAccountID: "Z-LINKED"}); err != nil {
+		t.Fatal(err)
+	}
+	body := installCallback(t, s)
+	if !strings.Contains(body, "already connected") || !strings.Contains(body, "Z-LINKED") {
+		t.Errorf("re-install of a linked workspace should say Zoom is connected, got: %s", body)
+	}
+	if strings.Contains(body, "/zoom-notifier setup") {
+		t.Errorf("linked workspace should not be sent to setup, got: %s", body)
 	}
 }

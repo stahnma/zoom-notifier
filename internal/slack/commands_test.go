@@ -778,3 +778,28 @@ func TestCommandSetupNonAdmin(t *testing.T) {
 		t.Errorf("expected permission denied, got: %s", resp.Text)
 	}
 }
+
+// An operator-linked (shared) Zoom account can't be changed from the setup
+// page, so the command says Zoom is connected instead of linking to it.
+func TestCommandSetupManagedAccountSaysConnected(t *testing.T) {
+	h, s := setupCommandHandler(t)
+	h.SetServerURL("https://example.com")
+	ctx := context.Background()
+	if err := s.UpsertZoomAccount(ctx, &store.ZoomAccount{AccountID: "Z-CMD", WebhookSecret: "whsec"}); err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := h.Handle(ctx, SlashCommand{TeamID: "T-CMD", UserID: "U-ADMIN", Text: "setup"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(resp.Text, "already connected") || !strings.Contains(resp.Text, "Z-CMD") {
+		t.Errorf("expected already-connected message naming the account, got: %s", resp.Text)
+	}
+	if !strings.Contains(resp.Text, "/zoom-notifier subscribe") {
+		t.Errorf("expected next step to be subscribe, got: %s", resp.Text)
+	}
+	if strings.Contains(resp.Text, "/tenant/setup") {
+		t.Errorf("should not link to the setup page for a managed account, got: %s", resp.Text)
+	}
+}

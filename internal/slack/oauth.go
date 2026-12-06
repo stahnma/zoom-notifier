@@ -178,7 +178,10 @@ func (h *OAuthHandler) HandleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A re-install keeps the tenant's Zoom link; the success page says so.
+	zoomAccountID := ""
 	if existing != nil {
+		zoomAccountID = existing.ZoomAccountID
 		// Re-install: update the bot token
 		existing.BotToken = &botToken
 		existing.TeamName = teamName
@@ -213,7 +216,8 @@ func (h *OAuthHandler) HandleCallback(w http.ResponseWriter, r *http.Request) {
 	}).Info("Slack app installed successfully")
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := installSuccessTmpl.Execute(w, struct{ TeamName string }{teamName}); err != nil {
+	page := struct{ TeamName, ZoomAccountID string }{teamName, zoomAccountID}
+	if err := installSuccessTmpl.Execute(w, page); err != nil {
 		log.WithError(err).Warn("failed to write install success page")
 	}
 }

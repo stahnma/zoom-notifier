@@ -10,6 +10,27 @@ import (
 // account that the deployment operator manages (see SelfServiceZoomAccount).
 var ErrZoomAccountManaged = errors.New("zoom account is managed by the operator")
 
+// ZoomAccountManaged reports whether the Zoom account accountID is managed by
+// the operator from tenantID's point of view: it is linked to any other tenant,
+// or it has its own webhook secret. Such accounts can only be linked or changed
+// through the admin API, never by the tenant itself.
+func ZoomAccountManaged(ctx context.Context, s Store, tenantID, accountID string) (bool, error) {
+	linked, err := s.GetTenantByZoomAccount(ctx, accountID)
+	if err != nil {
+		return false, fmt.Errorf("list tenants for zoom account: %w", err)
+	}
+	for _, t := range linked {
+		if t.ID != tenantID {
+			return true, nil
+		}
+	}
+	account, err := s.GetZoomAccount(ctx, accountID)
+	if err != nil {
+		return false, fmt.Errorf("get zoom account: %w", err)
+	}
+	return account != nil && account.WebhookSecret != "", nil
+}
+
 // SelfServiceZoomAccount links tenant to the Zoom account accountID and, when
 // clientID is non-empty, sets the account's API credentials. A blank
 // clientSecret keeps the existing secret.
@@ -25,22 +46,17 @@ func SelfServiceZoomAccount(ctx context.Context, s Store, tenant *Tenant, accoun
 		return errors.New("zoom account ID is required")
 	}
 
-	linked, err := s.GetTenantByZoomAccount(ctx, accountID)
+	managed, err := ZoomAccountManaged(ctx, s, tenant.ID, accountID)
 	if err != nil {
-		return fmt.Errorf("list tenants for zoom account: %w", err)
+		return err
 	}
-	for _, t := range linked {
-		if t.ID != tenant.ID {
-			return ErrZoomAccountManaged
-		}
+	if managed {
+		return ErrZoomAccountManaged
 	}
 
 	account, err := s.GetZoomAccount(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("get zoom account: %w", err)
-	}
-	if account != nil && account.WebhookSecret != "" {
-		return ErrZoomAccountManaged
 	}
 
 	if tenant.ZoomAccountID != accountID {

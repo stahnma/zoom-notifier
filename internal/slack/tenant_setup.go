@@ -92,17 +92,12 @@ func (h *TenantSetupHandler) loadAccount(r *http.Request, tenant *store.Tenant, 
 	if account != nil {
 		data.ZoomClientID = account.ClientID
 		data.HasClientSecret = account.ClientSecret != ""
-		data.Managed = account.WebhookSecret != ""
 	}
-	linked, err := h.store.GetTenantByZoomAccount(r.Context(), accountID)
+	managed, err := store.ZoomAccountManaged(r.Context(), h.store, tenant.ID, accountID)
 	if err != nil {
-		return fmt.Errorf("list tenants for zoom account: %w", err)
+		return err
 	}
-	for _, t := range linked {
-		if t.ID != tenant.ID {
-			data.Managed = true
-		}
-	}
+	data.Managed = managed
 	return nil
 }
 
@@ -194,6 +189,7 @@ const tenantSetupTemplate = `<!DOCTYPE html>
   button:hover { background: #1557b0; }
   .success { background: #e6f4ea; border: 1px solid #34a853; color: #137333; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
   .error { background: #fce8e6; border: 1px solid #ea4335; color: #c5221f; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
+  .info { background: #e8f0fe; border: 1px solid #1a73e8; color: #174ea6; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
 </style>
 </head>
 <body>
@@ -208,7 +204,7 @@ const tenantSetupTemplate = `<!DOCTYPE html>
 {{if .Error}}<div class="error">{{.Error}}</div>{{end}}
 
 {{if .Managed}}
-<div class="error">This Zoom account is managed by the operator (it is shared with other workspaces or has its own webhook secret). Ask the operator to change its settings.</div>
+<div class="info">Zoom is already connected for this workspace (account <code>{{.ZoomAccountID}}</code>). It's shared or managed by the operator, so there's nothing to set up here. Next: run <code>/zoom-notifier subscribe</code> in Slack to choose a channel. To change this Zoom account's settings, ask the operator.</div>
 <form>
   <label>Zoom Account ID</label>
   <input type="text" value="{{.ZoomAccountID}}" disabled>

@@ -254,6 +254,12 @@ Then point the Zoom app's event subscription at `https://<server>/webhook/zoom`.
 All Zoom apps share that one URL: events are verified with their account's
 secret, and URL validation is answered with whichever configured secret signed it.
 
+Workspaces linked this way don't need `/zoom-notifier setup`: the command, the
+setup page, and the install page (on re-install) all report "Zoom is already
+connected" with the account ID and point to `/zoom-notifier subscribe`. The
+install page for a brand-new workspace still offers `setup`, noting it can be
+skipped when the operator links a shared account.
+
 ## Notification Settings
 
 Notifications use a two-tier configuration model:

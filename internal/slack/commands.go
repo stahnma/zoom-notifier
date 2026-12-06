@@ -503,6 +503,22 @@ func (h *CommandHandler) setup(ctx context.Context, cmd SlashCommand) (*SlashRes
 	if err != nil || tenant == nil {
 		return ephemeral("Tenant not found. Has the app been installed?"), nil
 	}
+	if tenant.ZoomAccountID != "" {
+		managed, err := store.ZoomAccountManaged(ctx, h.store, tenant.ID, tenant.ZoomAccountID)
+		if err != nil {
+			return nil, fmt.Errorf("check zoom account: %w", err)
+		}
+		if managed {
+			// The setup page can't change an operator-managed account, so
+			// don't send the user there.
+			return ephemeral(fmt.Sprintf(
+				"Zoom is already connected for this workspace (account `%s`). "+
+					"It's shared or managed by the operator, so there's nothing to set up here.\n"+
+					"Next: `/zoom-notifier subscribe` to choose a channel.",
+				tenant.ZoomAccountID,
+			)), nil
+		}
+	}
 	setupURL := h.serverURL + "/tenant/setup?key=" + tenant.APIKey
 	return ephemeral(fmt.Sprintf(
 		"Configure Zoom credentials for this workspace:\n<%s|Open Zoom Setup>\n\n"+
