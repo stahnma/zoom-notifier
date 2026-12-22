@@ -12,7 +12,7 @@ RUN CGO_ENABLED=0 go build \
       -ldflags "-X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}" \
       -o /out/zoom-notifier ./cmd/zoom-notifier/
 
-FROM litestream/litestream:0.5.20 AS litestream
+FROM litestream/litestream:0.5.21 AS litestream
 
 FROM debian:bookworm-slim
 RUN apt-get update \
